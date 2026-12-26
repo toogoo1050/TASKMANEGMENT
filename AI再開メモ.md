@@ -320,3 +320,76 @@ Safari（Mac）  →  「見せて！」  →  Nginx（EC2）
 あなた → Safari → 「見せて！」→ Nginx（EC2）
                   「はい！」  ←
 ```
+
+---
+
+## 2026/12/26 進捗メモ（フロント・バックEC2分離構成でのフルデプロイ完了）
+
+### やったこと
+
+#### EC2を2台構成に変更（教材に合わせた構成）
+
+前回は EC2 1台に Nginx + Spring Boot を同居させていたが、教材の構成に合わせて分離した。
+
+```
+ブラウザ（自分のIPのみ）
+  ↓ HTTP :80
+EC2①（Nginx）← フロントエンド専用：React の静的ファイルを配信
+  ↓ API :8080（ブラウザから直接）
+EC2②（Spring Boot）← バックエンド専用：API サーバー
+  ↓
+RDS（PostgreSQL）
+```
+
+#### Terraform 変更内容
+
+- `ec2.tf`：フロントエンド用 EC2（Nginx）を追加
+- `vpc.tf`：セキュリティグループを2つに分割
+  - `frontend_ec2_sg`：ポート 22・80（自分の IP のみ）
+  - `backend_ec2_sg`：ポート 22・8080（自分の IP のみ）
+  - `rds_sg`：バックエンド EC2 SG からの 5432 のみ
+- `outputs.tf`：各 EC2 の IP・SSH コマンド・API URL を出力
+
+#### デプロイ手順（2台構成）
+
+```bash
+# 1. インフラ構築（EC2×2 + RDS）
+cd terraform && terraform apply
+# → backend_ec2_public_ip と frontend_ec2_public_ip が出力される
+
+# 2. バックエンドビルド → EC2② に転送・起動
+cd backend && ./mvnw clean package -DskipTests
+scp -i ~/.ssh/raisetech-key.pem target/taskmanagement-0.0.1-SNAPSHOT.jar \
+  ec2-user@<バックエンドIP>:~/app.jar
+ssh -i ~/.ssh/raisetech-key.pem ec2-user@<バックエンドIP>
+sudo mv ~/app.jar /opt/app/app.jar
+nohup java -jar /opt/app/app.jar \
+  --spring.datasource.url=jdbc:postgresql://<RDSエンドポイント>:5432/taskmanagement \
+  --spring.datasource.username=postgres \
+  --spring.datasource.password=<パスワード> \
+  > ~/app.log 2>&1 &
+# 確認：curl http://localhost:8080/api/tasks → [] が返ればOK
+
+# 3. フロントビルド → EC2① に転送・Nginx に配置
+cd frontend
+VITE_API_URL=http://<バックエンドIP>:8080 pnpm build
+scp -i ~/.ssh/raisetech-key.pem -r dist/* ec2-user@<フロントエンドIP>:~/frontend-dist/
+ssh -i ~/.ssh/raisetech-key.pem ec2-user@<フロントエンドIP>
+sudo cp -r ~/frontend-dist/* /usr/share/nginx/html/
+
+# 4. ブラウザで http://<フロントエンドIP> を開いて確認
+# 5. 終了後は terraform destroy で課金ストップ
+```
+
+#### 追加されたドキュメント・スキル
+
+- `docs/インフラ構成.md`：AWS構成図・ネットワーク設計・デプロイ手順
+- `docs/技術スタック.md`：AWS・Terraform セクション追加
+- `.claude/skills/quality-check/SKILL.md`：Terraform の品質チェック手順（fmt・validate）追加
+
+### 次回やること
+
+- 現時点でフルデプロイは完了。次のテーマ候補：
+  - `application-production.yml` を使った本番設定ファイルの切り替え（教材の推奨方式）
+  - HTTPS 対応（SSL 証明書 / ACM + ALB）
+  - CI/CD パイプライン構築（GitHub Actions）
