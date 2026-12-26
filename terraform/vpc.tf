@@ -46,8 +46,9 @@ resource "aws_route_table_association" "public_a" {
   route_table_id = aws_route_table.public.id
 }
 
-resource "aws_security_group" "ec2" {
-  name   = "${var.project_name}-ec2-sg"
+# フロントエンドEC2用セキュリティグループ（Nginx）
+resource "aws_security_group" "frontend_ec2" {
+  name   = "${var.project_name}-frontend-ec2-sg"
   vpc_id = aws_vpc.main.id
 
   ingress {
@@ -62,6 +63,29 @@ resource "aws_security_group" "ec2" {
     description = "HTTP from my IP"
     from_port   = 80
     to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["${var.my_ip}/32"]
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = { Name = "${var.project_name}-frontend-ec2-sg" }
+}
+
+# バックエンドEC2用セキュリティグループ（Spring Boot）
+resource "aws_security_group" "backend_ec2" {
+  name   = "${var.project_name}-backend-ec2-sg"
+  vpc_id = aws_vpc.main.id
+
+  ingress {
+    description = "SSH from my IP"
+    from_port   = 22
+    to_port     = 22
     protocol    = "tcp"
     cidr_blocks = ["${var.my_ip}/32"]
   }
@@ -81,22 +105,21 @@ resource "aws_security_group" "ec2" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
-  tags = { Name = "${var.project_name}-ec2-sg" }
+  tags = { Name = "${var.project_name}-backend-ec2-sg" }
 }
 
-# RDS用セキュリティグループ（EC2からの5432番ポートのみ許可）
+# RDS用セキュリティグループ（バックエンドEC2からの5432番ポートのみ許可）
 resource "aws_security_group" "rds" {
   name   = "${var.project_name}-rds-sg"
   vpc_id = aws_vpc.main.id
 
   ingress {
-    description     = "PostgreSQL from EC2 only"
+    description     = "PostgreSQL from backend EC2 only"
     from_port       = 5432
     to_port         = 5432
     protocol        = "tcp"
-    security_groups = [aws_security_group.ec2.id]
+    security_groups = [aws_security_group.backend_ec2.id]
   }
 
   tags = { Name = "${var.project_name}-rds-sg" }
 }
-
