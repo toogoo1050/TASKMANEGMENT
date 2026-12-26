@@ -48,7 +48,16 @@
 | 技術 | バージョン | 役割 |
 |------|-----------|------|
 | PostgreSQL | 16 | データ保存 |
-| Docker | - | DB環境の構築・管理 |
+| Docker | - | ローカル DB 環境の構築・管理 |
+
+### AWS インフラ
+
+| 技術 | 役割 |
+|------|------|
+| EC2（t3.micro） | Spring Boot + Nginx を動かすサーバー |
+| RDS（db.t3.micro） | マネージド PostgreSQL |
+| VPC / セキュリティグループ | ネットワーク分離・IP 制限 |
+| Terraform | インフラをコードで管理（IaC） |
 
 ---
 
@@ -65,6 +74,12 @@ taskmanegment/
 │           └── repository/   # DB操作
 ├── frontend/       # React + TypeScript
 │   └── src/
+├── terraform/      # Terraform（AWS インフラ定義）
+│   ├── main.tf     # プロバイダー設定
+│   ├── vpc.tf      # VPC・サブネット・セキュリティグループ
+│   ├── ec2.tf      # EC2 インスタンス
+│   ├── rds.tf      # RDS インスタンス
+│   └── outputs.tf  # 出力値（EC2 IP など）
 ├── docs/           # 設計ドキュメント
 └── 要件定義書.md
 ```
@@ -127,4 +142,5 @@ VITE_API_URL=http://<PCのIPアドレス>:8080
 | [画面設計](docs/画面設計.md) | 画面一覧・操作フロー |
 | [データベース設計](docs/データベース設計.md) | テーブル定義・ER図 |
 | [技術スタック](docs/技術スタック.md) | 使用技術・バージョン一覧 |
+| [インフラ構成](docs/インフラ構成.md) | AWS 構成・Terraform・デプロイ手順 |
 | [開発フロー](docs/開発フロー.md) | イシュー → ブランチ → PR → マージの手順 |

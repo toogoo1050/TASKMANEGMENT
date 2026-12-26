@@ -1,0 +1,5 @@
+# SSH秘密鍵
+*.pem
+
+# macOS
+.DS_Store

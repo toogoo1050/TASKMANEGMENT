@@ -1,0 +1,14 @@
+# Terraform の状態ファイル（作成されたリソースの情報が入る）
+*.tfstate
+*.tfstate.*
+
+# Terraform の作業ディレクトリ（自動生成）
+.terraform/
+.terraform.lock.hcl
+
+# 秘密情報が入る変数ファイル
+terraform.tfvars
+*.tfvars
+
+# クラッシュログ
+crash.log
