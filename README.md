@@ -54,7 +54,8 @@
 
 | 技術 | 役割 |
 |------|------|
-| EC2（t3.micro） | Spring Boot + Nginx を動かすサーバー |
+| EC2①（t3.micro） | Nginx を動かすフロントエンド専用サーバー |
+| EC2②（t3.micro） | Spring Boot を動かすバックエンド専用サーバー |
 | RDS（db.t3.micro） | マネージド PostgreSQL |
 | VPC / セキュリティグループ | ネットワーク分離・IP 制限 |
 | Terraform | インフラをコードで管理（IaC） |
@@ -129,6 +130,44 @@ pnpm dev --host
 ```
 VITE_API_URL=http://<PCのIPアドレス>:8080
 ```
+
+---
+
+## AWS へのデプロイ
+
+フロントエンドとバックエンドを別々の EC2 サーバーに分けて構成する。
+
+```
+ブラウザ
+  ↓ HTTP :80
+EC2①（Nginx）← React の静的ファイルを配信
+  ↓ API :8080
+EC2②（Spring Boot）← API サーバー
+  ↓
+RDS（PostgreSQL）
+```
+
+### デプロイ手順の概要
+
+```bash
+# 1. インフラ構築
+cd terraform && terraform apply
+
+# 2. バックエンドビルド → EC2② に転送・起動
+cd backend && ./mvnw clean package -DskipTests
+scp -i ~/.ssh/raisetech-key.pem target/taskmanagement-0.0.1-SNAPSHOT.jar \
+  ec2-user@<バックエンドIP>:~/app.jar
+
+# 3. フロントエンドビルド → EC2① に転送・Nginx に配置
+cd frontend
+VITE_API_URL=http://<バックエンドIP>:8080 pnpm build
+scp -i ~/.ssh/raisetech-key.pem -r dist/* ec2-user@<フロントエンドIP>:~/frontend-dist/
+
+# 4. 環境削除（課金ストップ）
+cd terraform && terraform destroy
+```
+
+詳細は [インフラ構成](docs/インフラ構成.md) を参照。
 
 ---
 
